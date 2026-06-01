@@ -1,0 +1,4 @@
+# Remote SDK adapter for VieNeu server.
+# If this fails on your machine, set INSTALL_VIENEU_SDK=false in docker-compose build args,
+# then use TTS_PROVIDER=mock until you install the SDK manually.
+vieneu>=1.1.4

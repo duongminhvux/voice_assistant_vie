@@ -1,0 +1,153 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ai_voice}
+      POSTGRES_USER: ${POSTGRES_USER:-ai_voice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ai_voice_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ai-voice-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ai_voice} -d ${POSTGRES_DB:-ai_voice}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ai-voice-net
+    ports:
+      - "11434:11434"
+    # Docker Compose v2 supports this on Docker Desktop/NVIDIA Container Toolkit.
+    # If Docker errors on non-GPU hosts, remove the next line.
+    gpus: all
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        INSTALL_VIENEU_SDK: ${INSTALL_VIENEU_SDK:-false}
+    container_name: ai-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HF_HOME: /root/.cache/huggingface
+      HUGGINGFACE_HUB_CACHE: /root/.cache/huggingface/hub
+      XDG_CACHE_HOME: /root/.cache
+    volumes:
+      - backend_static:/app/static
+      - faster_whisper_cache:/root/.cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+      tts-gateway:
+        condition: service_started
+    networks:
+      - ai-voice-net
+    ports:
+      - "8000:8000"
+
+  tts-gateway:
+    build: ./tts-gateway
+    container_name: ai-tts-gateway
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Provider used inside the gateway. Change this later to f5/fish/mock when implemented.
+      GATEWAY_TTS_PROVIDER: ${GATEWAY_TTS_PROVIDER:-vieneu_remote}
+      VIENEU_API_BASE: ${VIENEU_API_BASE:-http://vieneu-tts:23333/v1}
+      VIENEU_MODEL_ID: ${VIENEU_MODEL_ID:-pnnbao-ump/VieNeu-TTS-v2}
+      VIENEU_EMOTION: ${VIENEU_EMOTION:-natural}
+      TTS_OUTPUT_DIR: /app/static/tts
+      TTS_PUBLIC_PREFIX: /static/tts
+      HF_HOME: /root/.cache/huggingface
+      HUGGINGFACE_HUB_CACHE: /root/.cache/huggingface/hub
+      XDG_CACHE_HOME: /root/.cache
+    volumes:
+      - backend_static:/app/static
+      - huggingface_cache:/root/.cache/huggingface
+    networks:
+      - ai-voice-net
+    ports:
+      - "9000:9000"
+
+
+  frontend:
+    build: ./frontend
+    container_name: ai-frontend
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - ai-voice-net
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ai-nginx
+    restart: unless-stopped
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - ai-voice-net
+    ports:
+      - "8080:80"
+
+
+  # Optional: only use this if you want Compose to manage VieNeu too.
+  # If your VieNeu container is already running separately, keep using scripts/connect-vieneu.ps1 instead.
+  vieneu-tts:
+    image: pnnbao/vieneu-tts:latest
+    container_name: vieneu-tts
+    restart: unless-stopped
+    profiles:
+      - vieneu
+    volumes:
+      - huggingface_cache:/root/.cache/huggingface
+    networks:
+      - ai-voice-net
+    ports:
+      - "23333:23333"
+    gpus: all
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: ai-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://nginx:80
+    depends_on:
+      - nginx
+    networks:
+      - ai-voice-net
+    profiles:
+      - tunnel
+
+volumes:
+  postgres_data:
+  ollama_data:
+  backend_static:
+  faster_whisper_cache:
+  huggingface_cache:
+
+networks:
+  ai-voice-net:
+    external: true
