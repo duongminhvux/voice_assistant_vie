@@ -7,13 +7,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/root/.cache/huggingface \
     HUGGINGFACE_HUB_CACHE=/root/.cache/huggingface/hub \
-    XDG_CACHE_HOME=/root/.cache
+    XDG_CACHE_HOME=/root/.cache \
+    PYTHONPATH=/gateway
 
 WORKDIR /gateway
-COPY app ./gateway
 
-# Some upstream images define an entrypoint that starts the VieNeu server.
-# Clear it so this container starts the gateway instead.
+# Copy toàn bộ nội dung trong thư mục app ra thẳng thư mục làm việc /gateway
+COPY app/ .
+
 ENTRYPOINT []
 EXPOSE 9000
-CMD ["python", "-m", "uvicorn", "gateway.main:app", "--host", "0.0.0.0", "--port", "9000"]
+# Chạy trực tiếp main:app thay vì gọi module lồng gateway.main:app
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9000"]

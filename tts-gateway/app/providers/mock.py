@@ -3,8 +3,8 @@ import os
 import wave
 from uuid import uuid4
 
-from gateway.providers.base import TTSProvider
-from gateway.settings import settings
+from providers.base import TTSProvider
+from settings import settings
 
 
 class MockTTSProvider(TTSProvider):

@@ -4,8 +4,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from gateway.providers.factory import get_provider
-from gateway.settings import settings
+from providers.factory import get_provider
+from settings import settings
 
 app = FastAPI(title='AI Voice Tutor TTS Gateway')
 os.makedirs('/app/static', exist_ok=True)

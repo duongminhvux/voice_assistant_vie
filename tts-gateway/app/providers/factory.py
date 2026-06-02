@@ -1,12 +1,13 @@
-from gateway.providers.mock import MockTTSProvider
-from gateway.providers.vieneu_remote import VieNeuRemoteProvider
-from gateway.settings import settings
+# Sửa lại ở đầu file tts-gateway/app/providers/factory.py
+from providers.mock import MockTTSProvider
+from providers.vieneu_remote import VieNeuRemoteProvider
+from settings import settings
 
 _provider = None
 
 
 def get_provider():
-    global _provider
+    global _provider    
     if _provider is not None:
         return _provider
 

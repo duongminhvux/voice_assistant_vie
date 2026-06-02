@@ -30,3 +30,11 @@ RUN mkdir -p /app/static/tts
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip && \
+    pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.* && \
+    pip install -r requirements.txt && \
+    if [ "$INSTALL_VIENEU_SDK" = "true" ]; then pip install -r requirements-vieneu.txt; fi
+
+ENV LD_LIBRARY_PATH=/usr/local/lib/python3.11/site-packages/nvidia/cublas/lib:/usr/local/lib/python3.11/site-packages/nvidia/cudnn/lib:$LD_LIBRARY_PATH

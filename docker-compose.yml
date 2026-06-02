@@ -38,6 +38,7 @@ services:
         INSTALL_VIENEU_SDK: ${INSTALL_VIENEU_SDK:-false}
     container_name: ai-backend
     restart: unless-stopped
+    gpus: all
     env_file:
       - .env
     environment:
